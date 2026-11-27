@@ -1,0 +1,282 @@
+/* ---------- Grundfarben ---------- */
+:root {
+  --bg: #f4f6f8;
+  --card: #ffffff;
+  --text: #1c2330;
+  --muted: #4f5b6b;
+  --border: #d5dbe3;
+  --primary: #1f6f50;
+  --primary-hover: #185a41;
+  --done: #23835b;
+  --danger: #b3261e;
+  --empty-day: #eef1f4;
+  --radius: 10px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.container {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 32px 16px 48px;
+}
+
+/* ---------- Kopfbereich ---------- */
+.page-header h1 {
+  margin: 0 0 4px;
+  font-size: 2rem;
+}
+
+.subtitle {
+  margin: 0 0 24px;
+  color: var(--muted);
+}
+
+/* ---------- Formular ---------- */
+.habit-form {
+  display: grid;
+  gap: 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 24px;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+}
+
+label {
+  font-weight: 600;
+}
+
+.optional {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+input[type="text"] {
+  width: 100%;
+  padding: 10px 12px;
+  font: inherit;
+  color: var(--text);
+  background: #fff;
+  border: 1px solid #9aa5b3;
+  border-radius: 8px;
+}
+
+input[type="text"]:focus {
+  outline: 3px solid rgba(31, 111, 80, 0.35);
+  border-color: var(--primary);
+}
+
+input.invalid {
+  border-color: var(--danger);
+}
+
+.form-error {
+  margin: 0;
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* ---------- Buttons ---------- */
+.btn {
+  font: inherit;
+  font-weight: 600;
+  border-radius: 8px;
+  padding: 10px 16px;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.btn:focus-visible {
+  outline: 3px solid rgba(31, 111, 80, 0.45);
+  outline-offset: 2px;
+}
+
+.btn-primary {
+  background: var(--primary);
+  color: #fff;
+  justify-self: start;
+}
+
+.btn-primary:hover {
+  background: var(--primary-hover);
+}
+
+.btn-check {
+  background: #fff;
+  color: var(--primary);
+  border-color: var(--primary);
+}
+
+.btn-check:hover {
+  background: #e8f3ee;
+}
+
+.btn-check.is-done {
+  background: var(--done);
+  border-color: var(--done);
+  color: #fff;
+}
+
+.btn-delete {
+  background: transparent;
+  color: var(--danger);
+  border-color: transparent;
+  padding: 6px 10px;
+}
+
+.btn-delete:hover {
+  background: #fbeceb;
+}
+
+/* ---------- Leerer Zustand ---------- */
+.empty-state {
+  text-align: center;
+  color: var(--muted);
+  background: var(--card);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  padding: 32px 16px;
+  margin: 0;
+}
+
+/* ---------- Liste der Gewohnheiten ---------- */
+.habit-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+}
+
+.habit {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 20px;
+  display: grid;
+  gap: 12px;
+}
+
+.habit-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.habit-name {
+  margin: 0;
+  font-size: 1.15rem;
+  overflow-wrap: anywhere;
+}
+
+.habit-description {
+  margin: 2px 0 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.habit-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* ---------- 7-Tage-Raster ---------- */
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, 40px);
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.day-box {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  background: var(--empty-day);
+  border: 1px solid var(--border);
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-weight: 700;
+}
+
+.day.is-done .day-box {
+  background: var(--done);
+  border-color: var(--done);
+}
+
+.day.is-today .day-label {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.day.is-today .day-box {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+/* Nur für Screenreader sichtbar */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- Schmale Bildschirme (Handy) ---------- */
+@media (max-width: 480px) {
+  .container {
+    padding-top: 20px;
+  }
+
+  .page-header h1 {
+    font-size: 1.6rem;
+  }
+
+  .habit-form,
+  .habit {
+    padding: 16px;
+  }
+
+  .week {
+    grid-template-columns: repeat(7, 1fr);
+    width: 100%;
+  }
+
+  .btn-check {
+    width: 100%;
+  }
+}
