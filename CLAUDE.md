@@ -21,7 +21,13 @@ Ein kleiner, täglicher Habit Tracker: Nutzer legen Gewohnheiten an, haken sie j
 - Alles bleibt nach einem Neuladen erhalten
 - Nutzbar bei 1280 px und 375 px Breite, gut lesbarer Kontrast
 
-Mindestens ein Zusatzfeature kommt später dazu (wird separat entschieden).
+## Zusatzfeatures
+- Tabelle: eine Zeile pro Gewohnheit, eine Spalte pro Tag; Feld antippen wechselt leer → Gut (grün ✓) → Teils (gelb ~) → Nicht (rot ✕) → leer – auch für vergangene Tage
+- Bewertungszeitraum pro Gewohnheit: täglich oder wöchentlich (wöchentlich = ein Feld pro Woche, gespeichert unter dem Montag)
+- Ansichten Woche / Monat (Tabelle) und Jahr (Farbraster wie GitHub-Beitragsgrafik), mit Vor- und Zurückblättern
+- Serien-Zähler (Grün und Gelb zählen, ein Fehltag/-woche wird verziehen) und „X von Y heute erledigt“
+- Kurze Notiz (max. 140 Zeichen) für heute bzw. diese Woche über 📝
+- Design: dunkles Farbschema („Style B“)
 
 ## Regeln
 - Alles bleibt in genau drei Dateien: `index.html`, `style.css`, `app.js`

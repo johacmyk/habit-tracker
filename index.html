@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
   <title>Habit Tracker</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -10,7 +11,7 @@
   <main class="container">
     <header class="page-header">
       <h1>Habit Tracker</h1>
-      <p class="subtitle">Lege Gewohnheiten an, hake sie jeden Tag ab und sieh deinen Fortschritt der letzten 7 Tage.</p>
+      <p class="subtitle">Bewerte deine Gewohnheiten mit Grün, Gelb oder Rot und behalte Woche, Monat und Jahr im Blick.</p>
     </header>
 
     <form id="habit-form" class="habit-form" novalidate>
@@ -22,16 +23,67 @@
         <label for="habit-description">Beschreibung <span class="optional">(optional)</span></label>
         <input id="habit-description" type="text" maxlength="120" placeholder="z. B. vor dem Schlafengehen" autocomplete="off">
       </div>
+      <div class="field">
+        <label for="habit-period">Bewertungszeitraum</label>
+        <select id="habit-period">
+          <option value="daily">Täglich – jeden Tag bewerten</option>
+          <option value="weekly">Wöchentlich – einmal pro Woche bewerten</option>
+        </select>
+      </div>
       <p id="form-error" class="form-error" role="alert" hidden>Bitte gib einen Namen ein.</p>
       <button type="submit" class="btn btn-primary">Hinzufügen</button>
     </form>
 
+    <!-- Ansicht wählen und blättern -->
+    <div id="view-bar" class="view-bar">
+      <div class="view-switch" role="group" aria-label="Ansicht">
+        <button type="button" class="seg" data-view="week">Woche</button>
+        <button type="button" class="seg" data-view="month">Monat</button>
+        <button type="button" class="seg" data-view="year">Jahr</button>
+      </div>
+      <div class="period-nav">
+        <button type="button" id="prev-period" class="btn btn-icon" aria-label="Zurück">‹</button>
+        <span id="period-label" class="period-label" aria-live="polite"></span>
+        <button type="button" id="next-period" class="btn btn-icon" aria-label="Weiter">›</button>
+        <button type="button" id="this-period" class="btn btn-small">Heute</button>
+      </div>
+      <p class="legend">
+        <span class="legend-item"><span class="dot r-g" aria-hidden="true">✓</span> Gut</span>
+        <span class="legend-item"><span class="dot r-y" aria-hidden="true">~</span> Teils</span>
+        <span class="legend-item"><span class="dot r-r" aria-hidden="true">✕</span> Nicht</span>
+        <span class="legend-hint">Feld antippen: leer → Gut → Teils → Nicht → leer</span>
+      </p>
+      <p class="today-summary">Heute erledigt: <strong id="today-summary">–</strong></p>
+    </div>
+
     <section aria-labelledby="list-heading">
       <h2 id="list-heading" class="visually-hidden">Deine Gewohnheiten</h2>
       <p id="empty-state" class="empty-state">Noch keine Gewohnheiten. Leg oben deine erste an.</p>
-      <ul id="habit-list" class="habit-list"></ul>
+      <div id="habit-view"></div>
     </section>
   </main>
+
+  <!-- Fenster für Notiz (und Bewertung) von heute bzw. dieser Woche -->
+  <dialog id="day-dialog" class="day-dialog" aria-labelledby="dialog-title">
+    <form method="dialog" id="day-form">
+      <h2 id="dialog-title" class="dialog-title"></h2>
+      <p id="dialog-habit" class="dialog-habit"></p>
+      <fieldset class="rating-choice">
+        <legend>Wie lief es?</legend>
+        <button type="button" class="rate r-g" data-rate="g">✓ Gut</button>
+        <button type="button" class="rate r-y" data-rate="y">~ Teils</button>
+        <button type="button" class="rate r-r" data-rate="r">✕ Nicht</button>
+        <button type="button" class="rate r-none" data-rate="">Keine</button>
+      </fieldset>
+      <label for="day-note">Notiz <span class="optional">(optional)</span></label>
+      <textarea id="day-note" maxlength="140" rows="3" placeholder="z. B. nur 5 Minuten geschafft"></textarea>
+      <p class="hint"><span>Bitte keine persönlichen oder sensiblen Infos – die Notiz bleibt nur in diesem Browser.</span> <span id="note-count">0/140</span></p>
+      <div class="dialog-actions">
+        <button type="submit" value="cancel" class="btn">Abbrechen</button>
+        <button type="submit" value="save" class="btn btn-primary">Speichern</button>
+      </div>
+    </form>
+  </dialog>
 
   <script src="app.js"></script>
 </body>
