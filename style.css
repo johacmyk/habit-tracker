@@ -129,7 +129,6 @@ input.invalid {
 
 .btn:focus-visible,
 .seg:focus-visible,
-.rate:focus-visible,
 .cell:focus-visible,
 .icon-btn:focus-visible {
   outline: 3px solid var(--accent);
@@ -534,43 +533,6 @@ input.invalid {
   color: var(--muted);
   overflow-wrap: anywhere;
 }
-
-.rating-choice {
-  border: 0;
-  margin: 0 0 6px;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.rating-choice legend {
-  font-weight: 600;
-  margin-bottom: 8px;
-  padding: 0;
-}
-
-.rate {
-  font: inherit;
-  font-weight: 600;
-  font-size: 0.9rem;
-  padding: 6px 14px;
-  border-radius: 999px;
-  cursor: pointer;
-  background: transparent;
-  border: 1.5px solid currentColor;
-}
-
-.rate.r-g { color: var(--good); background: transparent; }
-.rate.r-y { color: var(--part); background: transparent; }
-.rate.r-r { color: var(--bad); background: transparent; }
-.rate.r-none { color: var(--muted); }
-
-.rate[aria-pressed="true"] { color: var(--on-color); }
-.rate.r-g[aria-pressed="true"] { background: var(--good); border-color: var(--good); }
-.rate.r-y[aria-pressed="true"] { background: var(--part); border-color: var(--part); }
-.rate.r-r[aria-pressed="true"] { background: var(--bad); border-color: var(--bad); }
-.rate.r-none[aria-pressed="true"] { background: var(--muted); border-color: var(--muted); }
 
 .hint {
   margin: 0;

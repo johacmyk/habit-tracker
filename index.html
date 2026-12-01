@@ -63,18 +63,11 @@
     </section>
   </main>
 
-  <!-- Fenster für Notiz (und Bewertung) von heute bzw. dieser Woche -->
+  <!-- Fenster für die Notiz von heute bzw. dieser Woche -->
   <dialog id="day-dialog" class="day-dialog" aria-labelledby="dialog-title">
     <form method="dialog" id="day-form">
       <h2 id="dialog-title" class="dialog-title"></h2>
       <p id="dialog-habit" class="dialog-habit"></p>
-      <fieldset class="rating-choice">
-        <legend>Wie lief es?</legend>
-        <button type="button" class="rate r-g" data-rate="g">✓ Gut</button>
-        <button type="button" class="rate r-y" data-rate="y">~ Teils</button>
-        <button type="button" class="rate r-r" data-rate="r">✕ Nicht</button>
-        <button type="button" class="rate r-none" data-rate="">Keine</button>
-      </fieldset>
       <label for="day-note">Notiz <span class="optional">(optional)</span></label>
       <textarea id="day-note" maxlength="140" rows="3" placeholder="z. B. nur 5 Minuten geschafft"></textarea>
       <p class="hint"><span>Bitte keine persönlichen oder sensiblen Infos – die Notiz bleibt nur in diesem Browser.</span> <span id="note-count">0/140</span></p>

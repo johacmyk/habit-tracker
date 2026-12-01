@@ -39,7 +39,6 @@ const todaySummary = document.getElementById("today-summary");
 const dialog = document.getElementById("day-dialog");
 const dialogTitle = document.getElementById("dialog-title");
 const dialogHabit = document.getElementById("dialog-habit");
-const rateButtons = dialog.querySelectorAll("[data-rate]");
 const noteInput = document.getElementById("day-note");
 const noteCount = document.getElementById("note-count");
 
@@ -48,7 +47,7 @@ const noteCount = document.getElementById("note-count");
 let habits = loadHabits();
 let view = loadView();  // "week" | "month" | "year"
 let offset = 0;         // 0 = aktuelle Woche/Monat/Jahr, -1 = davor, ...
-let dialogState = null; // { habitId, key, rating }
+let dialogState = null; // { habitId, key }
 
 // ---------- Datum-Hilfen ----------
 
@@ -135,8 +134,6 @@ function normalizeHabit(raw) {
     });
   }
 
-  const weekly = raw.period === "weekly" || (raw.goal && raw.goal.type === "weekly");
-
   let createdAt = isDateKey(raw.createdAt) ? raw.createdAt : dateKey(today());
   const earliest = Object.keys(entries).sort()[0];
   if (earliest && earliest < createdAt) createdAt = earliest;
@@ -145,7 +142,7 @@ function normalizeHabit(raw) {
     id: typeof raw.id === "string" && raw.id ? raw.id : makeId(),
     name: raw.name,
     description: typeof raw.description === "string" ? raw.description : "",
-    period: weekly ? "weekly" : "daily",
+    period: raw.period === "weekly" ? "weekly" : "daily",
     createdAt,
     entries,
   };
@@ -281,7 +278,7 @@ function openNoteDialog(habitId) {
   if (!habit) return;
   const key = currentKey(habit);
   const entry = habit.entries[key] || {};
-  dialogState = { habitId, key, rating: entry.r || "" };
+  dialogState = { habitId, key };
 
   dialogTitle.textContent = habit.period === "weekly"
     ? `Diese Woche (${shortDate(parseKey(key))} – ${shortDate(addDays(parseKey(key), 6))})`
@@ -289,39 +286,25 @@ function openNoteDialog(habitId) {
   dialogHabit.textContent = habit.name;
   noteInput.value = entry.n || "";
   updateNoteCount();
-  updateRateButtons();
 
   dialog.returnValue = "";
   dialog.showModal();
-}
-
-function updateRateButtons() {
-  rateButtons.forEach((btn) => {
-    btn.setAttribute("aria-pressed", String(btn.dataset.rate === dialogState.rating));
-  });
 }
 
 function updateNoteCount() {
   noteCount.textContent = `${noteInput.value.length}/${NOTE_MAX}`;
 }
 
-rateButtons.forEach((btn) => {
-  btn.addEventListener("click", () => {
-    dialogState.rating = btn.dataset.rate;
-    updateRateButtons();
-  });
-});
-
 noteInput.addEventListener("input", updateNoteCount);
 
 // Schließen per Speichern, Abbrechen oder Escape-Taste.
 dialog.addEventListener("close", () => {
   if (!dialogState) return;
-  const { habitId, key, rating } = dialogState;
+  const { habitId, key } = dialogState;
   dialogState = null;
   if (dialog.returnValue === "save") {
     const habit = habits.find((h) => h.id === habitId);
-    if (habit) setEntry(habit, key, rating, noteInput.value);
+    if (habit) setEntry(habit, key, undefined, noteInput.value);
     render();
   }
   focusAfterRender(`[data-action="note"][data-habit="${habitId}"]`);
