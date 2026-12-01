@@ -1,4 +1,4 @@
-// Habit Tracker – Logik
+// Habitor (Habit Tracker) – Logik
 // Daten liegen nur im localStorage dieses Browsers (keine persönlichen Daten).
 
 const STORAGE_KEY = "habit-tracker.habits";

@@ -1,4 +1,4 @@
-# Habit Tracker – Projektregeln
+# Habitor (Habit Tracker) – Projektregeln
 
 ## Worum es geht
 Ein kleiner, täglicher Habit Tracker: Nutzer legen Gewohnheiten an, haken sie jeden Tag ab und sehen ihren Fortschritt in einer 7-Tage-Ansicht. Eine fremde Person soll die App ohne Anleitung benutzen können.
