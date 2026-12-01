@@ -618,8 +618,6 @@ function renderYear() {
   return ul;
 }
 
-// ---------- Gesamt ----------
-
 // ---------- Anzeige: Reiter "Gewohnheiten" (Liste zum Verwalten) ----------
 
 function renderManage() {

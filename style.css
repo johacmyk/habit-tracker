@@ -690,8 +690,7 @@ input.invalid {
   white-space: nowrap;
 }
 
-/* ---------- Schmale Bildschirme (Handy) ---------- */
-/* ---------- Handy und schmale Fenster: Reiter-Leiste unten (wie PUMPA) ---------- */
+/* ---------- Handy und schmale Fenster: Reiter-Leiste unten ---------- */
 @media (max-width: 600px) {
   body {
     /* Platz, damit die feste Leiste nichts verdeckt */
@@ -735,6 +734,7 @@ input.invalid {
   }
 }
 
+/* ---------- Schmale Bildschirme (Handy) ---------- */
 @media (max-width: 480px) {
   .container {
     padding-top: 20px;
