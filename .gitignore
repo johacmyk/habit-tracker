@@ -169,3 +169,6 @@ Desktop.ini
 
 # --- Ergänzt: private Claude-Notizen (nur lokal) ---
 CLAUDE.local.md
+
+# --- Ergänzt: lokale Vorlage, gehört nicht zur App ---
+PUMPA.html

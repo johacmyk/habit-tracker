@@ -28,6 +28,7 @@ Ein kleiner, täglicher Habit Tracker: Nutzer legen Gewohnheiten an, haken sie j
 - Serien-Zähler (Grün und Gelb zählen, ein Fehltag/-woche wird verziehen) und „X von Y heute erledigt“
 - Kurze Notiz (max. 140 Zeichen) für heute bzw. diese Woche über 📝
 - Design: dunkles Farbschema („Style B“)
+- Reiter „Verlauf“ (Tabelle) und „Gewohnheiten“ (anlegen, löschen): am Computer oben, bis 600 px Breite als feste Leiste unten; letzter Reiter wird gemerkt
 
 ## Regeln
 - Alles bleibt in genau drei Dateien: `index.html`, `style.css`, `app.js`

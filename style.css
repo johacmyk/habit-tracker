@@ -48,6 +48,117 @@ body {
   color: var(--muted);
 }
 
+/* ---------- Reiter (Computer: oben unter dem Titel) ---------- */
+.tabs {
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tabs-inner {
+  display: flex;
+  gap: 4px;
+}
+
+.tabs [role="tab"] {
+  font: inherit;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px 12px;
+  margin-bottom: -1px;
+  background: none;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.tabs [role="tab"] svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tabs [role="tab"]:hover {
+  color: var(--text);
+}
+
+.tabs [role="tab"][aria-selected="true"] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+
+.tabs [role="tab"][aria-selected="true"] svg {
+  stroke: var(--accent);
+}
+
+.tabs [role="tab"]:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+  border-radius: 8px;
+}
+
+.form-title,
+.section-title {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.section-title {
+  margin-bottom: 12px;
+}
+
+/* ---------- Reiter "Gewohnheiten": Liste ---------- */
+.manage-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.manage-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 16px;
+}
+
+/* ---------- Kurze Meldung ---------- */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translate(-50%, 20px);
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--on-color);
+  font-weight: 600;
+  font-size: 0.9rem;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+  z-index: 20;
+}
+
+.toast.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
 /* ---------- Formular ---------- */
 .habit-form {
   display: grid;
@@ -277,6 +388,21 @@ input.invalid {
   border-radius: var(--radius);
   padding: 32px 16px;
   margin: 0;
+}
+
+.empty-state p {
+  margin: 0 0 14px;
+}
+
+.btn-delete {
+  color: var(--bad);
+  border-color: transparent;
+  padding: 6px 12px;
+  white-space: nowrap;
+}
+
+.btn-delete:hover:not(:disabled) {
+  background: rgba(248, 113, 113, 0.12);
 }
 
 /* ---------- Name einer Gewohnheit (in Tabelle und Jahr) ---------- */
@@ -562,6 +688,50 @@ input.invalid {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+/* ---------- Handy und schmale Fenster: Reiter-Leiste unten ---------- */
+@media (max-width: 600px) {
+  body {
+    /* Platz, damit die feste Leiste nichts verdeckt */
+    padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .tabs {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 10;
+    margin: 0;
+    background: var(--card);
+    border-bottom: 0;
+    border-top: 1px solid var(--border);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .tabs-inner {
+    gap: 0;
+  }
+
+  .tabs [role="tab"] {
+    flex: 1;
+    flex-direction: column;
+    gap: 3px;
+    padding: 8px 4px 10px;
+    margin: 0;
+    font-size: 0.8rem;
+    border-bottom: 0;
+    border-top: 3px solid transparent;
+  }
+
+  .tabs [role="tab"][aria-selected="true"] {
+    border-top-color: var(--accent);
+  }
+
+  .toast {
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 /* ---------- Schmale Bildschirme (Handy) ---------- */
