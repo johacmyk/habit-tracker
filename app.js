@@ -2,23 +2,156 @@
 // Daten liegen nur im localStorage dieses Browsers (keine persönlichen Daten).
 
 const STORAGE_KEY = "habit-tracker.habits";
-const WEEKDAYS = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+const VIEW_KEY = "habit-tracker.view";
+const NOTE_MAX = 140;
+
+const WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+const MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli",
+  "August", "September", "Oktober", "November", "Dezember"];
+const MONTHS_SHORT = ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"];
+
+// Die drei Bewertungen: g = Gut (grün), y = Teils (gelb), r = Nicht (rot)
+const RATINGS = {
+  g: { label: "Gut", symbol: "✓", word: "gut" },
+  y: { label: "Teils", symbol: "~", word: "teilweise" },
+  r: { label: "Nicht", symbol: "✕", word: "nicht geschafft" },
+};
+// Reihenfolge beim Antippen: leer → Gut → Teils → Nicht → leer
+const CYCLE = { "": "g", g: "y", y: "r", r: "" };
+
+// ---------- Elemente ----------
 
 const form = document.getElementById("habit-form");
 const nameInput = document.getElementById("habit-name");
 const descriptionInput = document.getElementById("habit-description");
+const periodSelect = document.getElementById("habit-period");
 const formError = document.getElementById("form-error");
-const list = document.getElementById("habit-list");
+const habitView = document.getElementById("habit-view");
 const emptyState = document.getElementById("empty-state");
 
+const viewButtons = document.querySelectorAll("[data-view]");
+const prevBtn = document.getElementById("prev-period");
+const nextBtn = document.getElementById("next-period");
+const thisBtn = document.getElementById("this-period");
+const periodLabel = document.getElementById("period-label");
+const todaySummary = document.getElementById("today-summary");
+
+const dialog = document.getElementById("day-dialog");
+const dialogTitle = document.getElementById("dialog-title");
+const dialogHabit = document.getElementById("dialog-habit");
+const noteInput = document.getElementById("day-note");
+const noteCount = document.getElementById("note-count");
+
+// ---------- Zustand ----------
+
 let habits = loadHabits();
+let view = loadView();  // "week" | "month" | "year"
+let offset = 0;         // 0 = aktuelle Woche/Monat/Jahr, -1 = davor, ...
+let dialogState = null; // { habitId, key }
+
+// ---------- Datum-Hilfen ----------
+
+// Lokales Datum als "JJJJ-MM-TT" (nicht UTC, sonst springt der Tag nachts).
+function dateKey(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function parseKey(key) {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function isDateKey(value) {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
+function today() {
+  const n = new Date();
+  return new Date(n.getFullYear(), n.getMonth(), n.getDate());
+}
+
+function addDays(date, n) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + n);
+}
+
+// Montag der Woche, in der das Datum liegt.
+function startOfWeek(date) {
+  return addDays(date, -((date.getDay() + 6) % 7));
+}
+
+function longDate(date) {
+  return date.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+}
+
+function shortDate(date) {
+  return date.toLocaleDateString("de-DE", { day: "numeric", month: "short" });
+}
+
+function weekText(monday) {
+  return `Woche ${shortDate(monday)} – ${shortDate(addDays(monday, 6))}`;
+}
+
+function plural(n, one, many) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+// Wöchentliche Gewohnheiten speichern ihre Bewertung unter dem Montag der Woche.
+function entryKey(habit, date) {
+  return habit.period === "weekly" ? dateKey(startOfWeek(date)) : dateKey(date);
+}
+
+function currentKey(habit) {
+  return entryKey(habit, today());
+}
 
 // ---------- Speichern & Laden ----------
+
+function makeId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
+// Bringt gespeicherte Daten in die aktuelle Form – auch ältere Versionen
+// (früher gab es nur "doneDates"; diese Tage werden zu "Gut").
+function normalizeHabit(raw) {
+  if (!raw || typeof raw !== "object" || typeof raw.name !== "string") return null;
+
+  const entries = {};
+  if (raw.entries && typeof raw.entries === "object") {
+    for (const [key, value] of Object.entries(raw.entries)) {
+      if (!isDateKey(key) || !value || typeof value !== "object") continue;
+      const entry = {};
+      if (RATINGS[value.r]) entry.r = value.r;
+      if (typeof value.n === "string" && value.n.trim()) entry.n = value.n.trim().slice(0, NOTE_MAX);
+      if (entry.r || entry.n) entries[key] = entry;
+    }
+  }
+  if (Array.isArray(raw.doneDates)) {
+    raw.doneDates.forEach((key) => {
+      if (isDateKey(key) && !entries[key]) entries[key] = { r: "g" };
+    });
+  }
+
+  let createdAt = isDateKey(raw.createdAt) ? raw.createdAt : dateKey(today());
+  const earliest = Object.keys(entries).sort()[0];
+  if (earliest && earliest < createdAt) createdAt = earliest;
+
+  return {
+    id: typeof raw.id === "string" && raw.id ? raw.id : makeId(),
+    name: raw.name,
+    description: typeof raw.description === "string" ? raw.description : "",
+    period: raw.period === "weekly" ? "weekly" : "daily",
+    createdAt,
+    entries,
+  };
+}
 
 function loadHabits() {
   try {
     const data = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    return Array.isArray(data) ? data : [];
+    return Array.isArray(data) ? data.map(normalizeHabit).filter(Boolean) : [];
   } catch {
     return [];
   }
@@ -32,54 +165,96 @@ function saveHabits() {
   }
 }
 
-// ---------- Datum-Hilfen ----------
-
-// Lokales Datum als "JJJJ-MM-TT" (nicht UTC, sonst springt der Tag nachts).
-function dateKey(date) {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+function loadView() {
+  try {
+    const v = localStorage.getItem(VIEW_KEY);
+    return ["week", "month", "year"].includes(v) ? v : "week";
+  } catch {
+    return "week";
+  }
 }
 
-// Die letzten 7 Tage, ältester zuerst, heute zuletzt.
-function lastSevenDays() {
-  const days = [];
-  const today = new Date();
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
-    days.push(d);
+function saveView() {
+  try {
+    localStorage.setItem(VIEW_KEY, view);
+  } catch {
+    // egal – dann startet die App beim nächsten Mal in der Wochenansicht
   }
-  return days;
+}
+
+// ---------- Serie ----------
+
+function isSuccess(entry) {
+  return Boolean(entry && (entry.r === "g" || entry.r === "y"));
+}
+
+// Aktuelle Serie in Tagen bzw. Wochen. Grün und Gelb zählen.
+// Ein einzelner verpasster Tag (bzw. Woche) wird verziehen, zwei hintereinander beenden die Serie.
+// Der laufende Tag bzw. die laufende Woche zählt erst, wenn bewertet.
+function currentStreak(habit) {
+  const weekly = habit.period === "weekly";
+  const step = weekly ? -7 : -1;
+  const start = weekly ? startOfWeek(parseKey(habit.createdAt)) : parseKey(habit.createdAt);
+  const nowKey = currentKey(habit);
+  let count = 0;
+  let misses = 0;
+  for (let d = parseKey(nowKey); d >= start; d = addDays(d, step)) {
+    const key = dateKey(d);
+    const entry = habit.entries[key];
+    if (isSuccess(entry)) {
+      count++;
+      misses = 0;
+    } else if (key === nowKey && !(entry && entry.r)) {
+      continue; // läuft noch
+    } else {
+      misses++;
+      if (misses >= 2) break;
+    }
+  }
+  return count;
 }
 
 // ---------- Aktionen ----------
 
-function addHabit(name, description) {
+function addHabit(name, description, period) {
   habits.push({
-    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+    id: makeId(),
     name,
     description,
-    doneDates: [],
+    period: period === "weekly" ? "weekly" : "daily",
+    createdAt: dateKey(today()),
+    entries: {},
   });
   saveHabits();
   render();
 }
 
-function toggleToday(id) {
-  const habit = habits.find((h) => h.id === id);
-  if (!habit) return;
-  const today = dateKey(new Date());
-  if (habit.doneDates.includes(today)) {
-    habit.doneDates = habit.doneDates.filter((d) => d !== today);
-  } else {
-    habit.doneDates.push(today);
+// Setzt Bewertung und/oder Notiz. rating "" = keine Bewertung; undefined = unverändert.
+function setEntry(habit, key, rating, note) {
+  const entry = { ...(habit.entries[key] || {}) };
+  if (rating !== undefined) {
+    if (RATINGS[rating]) entry.r = rating;
+    else delete entry.r;
   }
+  if (note !== undefined) {
+    const clean = note.trim().slice(0, NOTE_MAX);
+    if (clean) entry.n = clean;
+    else delete entry.n;
+  }
+  if (entry.r || entry.n) habit.entries[key] = entry;
+  else delete habit.entries[key];
+  if (key < habit.createdAt) habit.createdAt = key; // nachträglich bewertet
   saveHabits();
+}
+
+// Antippen eines Feldes: nächste Farbe.
+function cycleRating(id, key) {
+  const habit = habits.find((h) => h.id === id);
+  if (!habit || key > currentKey(habit)) return;
+  const current = (habit.entries[key] && habit.entries[key].r) || "";
+  setEntry(habit, key, CYCLE[current]);
   render();
-  // Fokus auf dem Button lassen, damit Tastatur-Nutzer weitermachen können.
-  const btn = list.querySelector(`[data-check="${id}"]`);
-  if (btn) btn.focus();
+  focusAfterRender(`[data-action="cycle"][data-habit="${id}"][data-key="${key}"]`);
 }
 
 function deleteHabit(id) {
@@ -91,92 +266,373 @@ function deleteHabit(id) {
   render();
 }
 
-// ---------- Anzeige ----------
+function focusAfterRender(selector) {
+  const el = document.querySelector(selector);
+  if (el) el.focus();
+}
+
+// ---------- Dialog: Notiz für heute / diese Woche ----------
+
+function openNoteDialog(habitId) {
+  const habit = habits.find((h) => h.id === habitId);
+  if (!habit) return;
+  const key = currentKey(habit);
+  const entry = habit.entries[key] || {};
+  dialogState = { habitId, key };
+
+  dialogTitle.textContent = habit.period === "weekly"
+    ? `Diese Woche (${shortDate(parseKey(key))} – ${shortDate(addDays(parseKey(key), 6))})`
+    : `Heute, ${shortDate(today())}`;
+  dialogHabit.textContent = habit.name;
+  noteInput.value = entry.n || "";
+  updateNoteCount();
+
+  dialog.returnValue = "";
+  dialog.showModal();
+}
+
+function updateNoteCount() {
+  noteCount.textContent = `${noteInput.value.length}/${NOTE_MAX}`;
+}
+
+noteInput.addEventListener("input", updateNoteCount);
+
+// Schließen per Speichern, Abbrechen oder Escape-Taste.
+dialog.addEventListener("close", () => {
+  if (!dialogState) return;
+  const { habitId, key } = dialogState;
+  dialogState = null;
+  if (dialog.returnValue === "save") {
+    const habit = habits.find((h) => h.id === habitId);
+    if (habit) setEntry(habit, key, undefined, noteInput.value);
+    render();
+  }
+  focusAfterRender(`[data-action="note"][data-habit="${habitId}"]`);
+});
+
+// Klick auf den abgedunkelten Hintergrund schließt den Dialog.
+dialog.addEventListener("click", (event) => {
+  if (event.target === dialog) dialog.close("cancel");
+});
+
+// ---------- Anzeige: Zeitraum ----------
+
+function periodRange() {
+  const t = today();
+  if (view === "week") {
+    const start = addDays(startOfWeek(t), offset * 7);
+    return { start, end: addDays(start, 6) };
+  }
+  if (view === "month") {
+    const start = new Date(t.getFullYear(), t.getMonth() + offset, 1);
+    return { start, end: new Date(start.getFullYear(), start.getMonth() + 1, 0) };
+  }
+  const year = t.getFullYear() + offset;
+  return { start: new Date(year, 0, 1), end: new Date(year, 11, 31) };
+}
+
+function daysInRange() {
+  const { start, end } = periodRange();
+  const days = [];
+  for (let d = start; d <= end; d = addDays(d, 1)) days.push(d);
+  return days;
+}
+
+function renderPeriodBar() {
+  viewButtons.forEach((btn) => btn.setAttribute("aria-pressed", String(btn.dataset.view === view)));
+  const { start, end } = periodRange();
+  if (view === "week") {
+    periodLabel.textContent = `${shortDate(start)} – ${shortDate(end)} ${end.getFullYear()}`;
+  } else if (view === "month") {
+    periodLabel.textContent = `${MONTHS[start.getMonth()]} ${start.getFullYear()}`;
+  } else {
+    periodLabel.textContent = String(start.getFullYear());
+  }
+  nextBtn.disabled = offset >= 0;
+  thisBtn.disabled = offset === 0;
+  const labels = {
+    week: ["Vorherige Woche", "Nächste Woche"],
+    month: ["Vorheriger Monat", "Nächster Monat"],
+    year: ["Vorheriges Jahr", "Nächstes Jahr"],
+  }[view];
+  prevBtn.setAttribute("aria-label", labels[0]);
+  nextBtn.setAttribute("aria-label", labels[1]);
+}
+
+function renderSummary() {
+  const done = habits.filter((h) => isSuccess(h.entries[currentKey(h)])).length;
+  todaySummary.textContent = habits.length ? `${done} von ${habits.length}` : "–";
+}
+
+// ---------- Anzeige: Bausteine ----------
+
+// Ein antippbares Feld. Bei wöchentlichen Gewohnheiten steht es für die ganze Woche.
+function makeCell(habit, date, variant, span = 1) {
+  const weekly = habit.period === "weekly";
+  const key = entryKey(habit, date);
+  const nowKey = currentKey(habit);
+  const entry = habit.entries[key];
+  const r = entry && entry.r;
+  const future = key > nowKey;
+
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = `cell cell-${variant}` + (r ? ` r-${r}` : "") +
+    (key === nowKey ? " is-now" : "") + (entry && entry.n ? " has-note" : "");
+  btn.dataset.action = "cycle";
+  btn.dataset.habit = habit.id;
+  btn.dataset.key = key;
+  if (future) btn.disabled = true;
+
+  const when = weekly ? weekText(parseKey(key)) : longDate(parseKey(key));
+  const state = r ? RATINGS[r].word : future ? "liegt in der Zukunft" : "noch nicht bewertet";
+  const label = `${habit.name}, ${when}: ${state}` + (entry && entry.n ? `. Notiz: ${entry.n}` : "");
+  btn.setAttribute("aria-label", label);
+  btn.title = label;
+
+  if (variant !== "year") {
+    // Breite Wochenfelder bekommen Text, schmale nur das Zeichen.
+    if (weekly && span >= 3) {
+      btn.textContent = r ? `${RATINGS[r].symbol} ${RATINGS[r].label}` : future ? "" : "Woche bewerten";
+    } else {
+      btn.textContent = r ? RATINGS[r].symbol : "";
+    }
+  }
+  return btn;
+}
+
+// Name, Beschreibung, Serie, Notiz- und Löschen-Knopf.
+function makeNameBlock(habit) {
+  const weekly = habit.period === "weekly";
+  const wrap = document.createElement("div");
+  wrap.className = "name-block";
+
+  const title = document.createElement("span");
+  title.className = "habit-name";
+  title.textContent = habit.name;
+  wrap.appendChild(title);
+
+  if (habit.description) {
+    const desc = document.createElement("span");
+    desc.className = "habit-description";
+    desc.textContent = habit.description;
+    wrap.appendChild(desc);
+  }
+
+  const meta = document.createElement("span");
+  meta.className = "habit-meta";
+  const streak = currentStreak(habit);
+  const streakText = streak > 0
+    ? `🔥 ${plural(streak, weekly ? "Woche" : "Tag", weekly ? "Wochen" : "Tage")}`
+    : "Noch keine Serie";
+  meta.textContent = `${weekly ? "Wöchentlich" : "Täglich"} · ${streakText}`;
+  wrap.appendChild(meta);
+
+  const tools = document.createElement("span");
+  tools.className = "row-tools";
+  const entry = habit.entries[currentKey(habit)];
+  const noteBtn = document.createElement("button");
+  noteBtn.type = "button";
+  noteBtn.className = "icon-btn" + (entry && entry.n ? " has-note-btn" : "");
+  noteBtn.textContent = "📝";
+  noteBtn.dataset.action = "note";
+  noteBtn.dataset.habit = habit.id;
+  const noteLabel = `Notiz für ${weekly ? "diese Woche" : "heute"}: ${habit.name}`;
+  noteBtn.setAttribute("aria-label", noteLabel);
+  noteBtn.title = noteLabel;
+  const delBtn = document.createElement("button");
+  delBtn.type = "button";
+  delBtn.className = "icon-btn icon-delete";
+  delBtn.textContent = "🗑";
+  delBtn.dataset.action = "delete";
+  delBtn.dataset.habit = habit.id;
+  delBtn.setAttribute("aria-label", `Gewohnheit „${habit.name}“ löschen`);
+  delBtn.title = "Löschen";
+  tools.append(noteBtn, delBtn);
+  wrap.appendChild(tools);
+
+  return wrap;
+}
+
+// ---------- Anzeige: Tabelle (Woche / Monat) ----------
+
+function renderTable() {
+  const days = daysInRange();
+  const tKey = dateKey(today());
+  const variant = view === "week" ? "week" : "month";
+
+  const scroll = document.createElement("div");
+  scroll.className = `table-scroll table-${variant}`;
+  const table = document.createElement("table");
+  table.className = "habit-table";
+
+  const caption = document.createElement("caption");
+  caption.className = "visually-hidden";
+  caption.textContent = `Bewertungen ${periodLabel.textContent}`;
+  table.appendChild(caption);
+
+  // Kopfzeile: Wochentag + Datum
+  const thead = document.createElement("thead");
+  const headRow = document.createElement("tr");
+  const corner = document.createElement("th");
+  corner.scope = "col";
+  corner.className = "col-name";
+  corner.textContent = "Gewohnheit";
+  headRow.appendChild(corner);
+  days.forEach((d) => {
+    const th = document.createElement("th");
+    th.scope = "col";
+    th.className = "col-day" + (dateKey(d) === tKey ? " is-today" : "");
+    const wd = document.createElement("span");
+    wd.className = "wd";
+    wd.textContent = WEEKDAYS[(d.getDay() + 6) % 7];
+    const num = document.createElement("span");
+    num.className = "num";
+    num.textContent = dateKey(d) === tKey && view === "week" ? "Heute" : `${d.getDate()}.`;
+    th.append(wd, num);
+    headRow.appendChild(th);
+  });
+  thead.appendChild(headRow);
+  table.appendChild(thead);
+
+  // Eine Zeile pro Gewohnheit
+  const tbody = document.createElement("tbody");
+  habits.forEach((habit) => {
+    const tr = document.createElement("tr");
+    const th = document.createElement("th");
+    th.scope = "row";
+    th.className = "col-name";
+    th.appendChild(makeNameBlock(habit));
+    tr.appendChild(th);
+
+    if (habit.period === "weekly") {
+      // Ein Feld pro Woche, das über die zugehörigen Tage reicht.
+      let i = 0;
+      while (i < days.length) {
+        const week = dateKey(startOfWeek(days[i]));
+        let span = 0;
+        while (i + span < days.length && dateKey(startOfWeek(days[i + span])) === week) span++;
+        const td = document.createElement("td");
+        td.colSpan = span;
+        td.className = "td-week";
+        td.appendChild(makeCell(habit, days[i], variant, span));
+        tr.appendChild(td);
+        i += span;
+      }
+    } else {
+      days.forEach((d) => {
+        const td = document.createElement("td");
+        td.appendChild(makeCell(habit, d, variant));
+        tr.appendChild(td);
+      });
+    }
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+  scroll.appendChild(table);
+  return scroll;
+}
+
+// ---------- Anzeige: Jahr (Raster wie die Beitragsgrafik auf GitHub) ----------
+
+function renderYearGrid(habit) {
+  const { start, end } = periodRange();
+  const wrap = document.createElement("div");
+  wrap.className = "year-scroll";
+
+  const months = document.createElement("div");
+  months.className = "year-months";
+  months.setAttribute("aria-hidden", "true");
+  const grid = document.createElement("div");
+  grid.className = "year-grid";
+
+  let column = 0;
+  for (let w = startOfWeek(start); w <= end; w = addDays(w, 7)) {
+    column++;
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(w, i);
+      if (d < start || d > end) {
+        const gap = document.createElement("span");
+        gap.className = "year-gap";
+        grid.appendChild(gap);
+        continue;
+      }
+      const cell = makeCell(habit, d, "year");
+      cell.tabIndex = -1; // 365 Tab-Stopps wären zu viel – Tastatur: Woche/Monat nutzen
+      grid.appendChild(cell);
+      if (d.getDate() === 1) {
+        const label = document.createElement("span");
+        label.textContent = MONTHS_SHORT[d.getMonth()];
+        label.style.gridColumn = String(column);
+        months.appendChild(label);
+      }
+    }
+  }
+  months.style.gridTemplateColumns = `repeat(${column}, 10px)`;
+  wrap.append(months, grid);
+  return wrap;
+}
+
+function renderYear() {
+  const ul = document.createElement("ul");
+  ul.className = "year-list";
+  habits.forEach((habit) => {
+    const li = document.createElement("li");
+    li.className = "year-item";
+    li.append(makeNameBlock(habit), renderYearGrid(habit));
+    ul.appendChild(li);
+  });
+  return ul;
+}
+
+// ---------- Gesamt ----------
 
 function render() {
-  list.innerHTML = "";
   emptyState.hidden = habits.length > 0;
-
-  const days = lastSevenDays();
-  const todayKey = dateKey(new Date());
-
-  habits.forEach((habit) => {
-    const doneToday = habit.doneDates.includes(todayKey);
-
-    const item = document.createElement("li");
-    item.className = "habit";
-
-    // Oberer Teil: Name, Beschreibung, Löschen
-    const top = document.createElement("div");
-    top.className = "habit-top";
-
-    const text = document.createElement("div");
-    const title = document.createElement("h3");
-    title.className = "habit-name";
-    title.textContent = habit.name;
-    text.appendChild(title);
-    if (habit.description) {
-      const desc = document.createElement("p");
-      desc.className = "habit-description";
-      desc.textContent = habit.description;
-      text.appendChild(desc);
-    }
-
-    const delBtn = document.createElement("button");
-    delBtn.type = "button";
-    delBtn.className = "btn btn-delete";
-    delBtn.textContent = "Löschen";
-    delBtn.setAttribute("aria-label", `Gewohnheit „${habit.name}“ löschen`);
-    delBtn.addEventListener("click", () => deleteHabit(habit.id));
-
-    top.append(text, delBtn);
-
-    // Unterer Teil: 7-Tage-Raster und Abhak-Button
-    const bottom = document.createElement("div");
-    bottom.className = "habit-bottom";
-
-    const week = document.createElement("ol");
-    week.className = "week";
-    week.setAttribute("aria-label", "Letzte 7 Tage");
-
-    days.forEach((day) => {
-      const key = dateKey(day);
-      const done = habit.doneDates.includes(key);
-      const isToday = key === todayKey;
-
-      const cell = document.createElement("li");
-      cell.className = "day" + (done ? " is-done" : "") + (isToday ? " is-today" : "");
-
-      const label = document.createElement("span");
-      label.className = "day-label";
-      label.textContent = isToday ? "Heute" : WEEKDAYS[day.getDay()];
-
-      const box = document.createElement("span");
-      box.className = "day-box";
-      box.textContent = done ? "✓" : "";
-      box.setAttribute("aria-hidden", "true");
-
-      const sr = document.createElement("span");
-      sr.className = "visually-hidden";
-      sr.textContent = `${day.toLocaleDateString("de-DE")}: ${done ? "erledigt" : "nicht erledigt"}`;
-
-      cell.append(label, box, sr);
-      week.appendChild(cell);
-    });
-
-    const checkBtn = document.createElement("button");
-    checkBtn.type = "button";
-    checkBtn.className = "btn btn-check" + (doneToday ? " is-done" : "");
-    checkBtn.dataset.check = habit.id;
-    checkBtn.textContent = doneToday ? "✓ Heute erledigt" : "Heute abhaken";
-    checkBtn.setAttribute("aria-pressed", String(doneToday));
-    checkBtn.addEventListener("click", () => toggleToday(habit.id));
-
-    bottom.append(week, checkBtn);
-    item.append(top, bottom);
-    list.appendChild(item);
-  });
+  renderPeriodBar();
+  renderSummary();
+  habitView.innerHTML = "";
+  if (!habits.length) return;
+  habitView.appendChild(view === "year" ? renderYear() : renderTable());
 }
+
+// ---------- Ereignisse ----------
+
+// Ein Klick-Empfänger für alle Knöpfe in Tabelle und Jahresansicht.
+habitView.addEventListener("click", (event) => {
+  const btn = event.target.closest("button[data-action]");
+  if (!btn || btn.disabled) return;
+  const id = btn.dataset.habit;
+  if (btn.dataset.action === "cycle") cycleRating(id, btn.dataset.key);
+  if (btn.dataset.action === "note") openNoteDialog(id);
+  if (btn.dataset.action === "delete") deleteHabit(id);
+});
+
+viewButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    view = btn.dataset.view;
+    offset = 0;
+    saveView();
+    render();
+  });
+});
+
+prevBtn.addEventListener("click", () => {
+  offset--;
+  render();
+});
+
+nextBtn.addEventListener("click", () => {
+  if (offset < 0) offset++;
+  render();
+  if (nextBtn.disabled) prevBtn.focus();
+});
+
+thisBtn.addEventListener("click", () => {
+  offset = 0;
+  render();
+  prevBtn.focus();
+});
 
 // ---------- Formular ----------
 
@@ -199,7 +655,7 @@ form.addEventListener("submit", (event) => {
   }
 
   showError(false);
-  addHabit(name, description);
+  addHabit(name, description, periodSelect.value);
   form.reset();
   nameInput.focus();
 });
