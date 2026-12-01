@@ -3,6 +3,8 @@
 
 const STORAGE_KEY = "habit-tracker.habits";
 const VIEW_KEY = "habit-tracker.view";
+const TAB_KEY = "habit-tracker.tab";
+const TABS = ["history", "habits"];
 const NOTE_MAX = 140;
 
 const WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
@@ -28,6 +30,10 @@ const periodSelect = document.getElementById("habit-period");
 const formError = document.getElementById("form-error");
 const habitView = document.getElementById("habit-view");
 const emptyState = document.getElementById("empty-state");
+const manageList = document.getElementById("manage-list");
+const manageEmpty = document.getElementById("manage-empty");
+const toast = document.getElementById("toast");
+const tabButtons = document.querySelectorAll('[role="tab"]');
 
 const viewButtons = document.querySelectorAll("[data-view]");
 const prevBtn = document.getElementById("prev-period");
@@ -46,6 +52,7 @@ const noteCount = document.getElementById("note-count");
 
 let habits = loadHabits();
 let view = loadView();  // "week" | "month" | "year"
+let tab = loadTab();    // "history" | "habits"
 let offset = 0;         // 0 = aktuelle Woche/Monat/Jahr, -1 = davor, ...
 let dialogState = null; // { habitId, key }
 
@@ -182,6 +189,25 @@ function saveView() {
   }
 }
 
+// Ohne Gewohnheiten startet die App im Reiter "Gewohnheiten", sonst im zuletzt gewählten.
+function loadTab() {
+  if (!habits.length) return "habits";
+  try {
+    const t = localStorage.getItem(TAB_KEY);
+    return TABS.includes(t) ? t : "history";
+  } catch {
+    return "history";
+  }
+}
+
+function saveTab() {
+  try {
+    localStorage.setItem(TAB_KEY, tab);
+  } catch {
+    // egal – dann startet die App beim nächsten Mal im Verlauf
+  }
+}
+
 // ---------- Serie ----------
 
 function isSuccess(entry) {
@@ -261,9 +287,24 @@ function deleteHabit(id) {
   const habit = habits.find((h) => h.id === id);
   if (!habit) return;
   if (!confirm(`„${habit.name}“ wirklich löschen? Der Verlauf geht dabei verloren.`)) return;
+  const index = habits.indexOf(habit);
   habits = habits.filter((h) => h.id !== id);
   saveHabits();
   render();
+  showToast(`„${habit.name}“ gelöscht`);
+  // Fokus auf den nächsten Löschen-Knopf, sonst ins Namensfeld.
+  const next = habits[Math.min(index, habits.length - 1)];
+  if (next) focusAfterRender(`[data-action="delete"][data-habit="${next.id}"]`);
+  else nameInput.focus();
+}
+
+// Kurze Meldung unten auf dem Bildschirm, verschwindet von selbst.
+let toastTimer = null;
+function showToast(text) {
+  toast.textContent = text;
+  toast.classList.add("is-visible");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove("is-visible"), 3000);
 }
 
 function focusAfterRender(selector) {
@@ -401,7 +442,7 @@ function makeCell(habit, date, variant, span = 1) {
   return btn;
 }
 
-// Name, Beschreibung, Serie, Notiz- und Löschen-Knopf.
+// Name, Beschreibung, Serie und Notiz-Knopf (Löschen gibt es im Reiter "Gewohnheiten").
 function makeNameBlock(habit) {
   const weekly = habit.period === "weekly";
   const wrap = document.createElement("div");
@@ -440,15 +481,7 @@ function makeNameBlock(habit) {
   const noteLabel = `Notiz für ${weekly ? "diese Woche" : "heute"}: ${habit.name}`;
   noteBtn.setAttribute("aria-label", noteLabel);
   noteBtn.title = noteLabel;
-  const delBtn = document.createElement("button");
-  delBtn.type = "button";
-  delBtn.className = "icon-btn icon-delete";
-  delBtn.textContent = "🗑";
-  delBtn.dataset.action = "delete";
-  delBtn.dataset.habit = habit.id;
-  delBtn.setAttribute("aria-label", `Gewohnheit „${habit.name}“ löschen`);
-  delBtn.title = "Löschen";
-  tools.append(noteBtn, delBtn);
+  tools.appendChild(noteBtn);
   wrap.appendChild(tools);
 
   return wrap;
@@ -587,10 +620,73 @@ function renderYear() {
 
 // ---------- Gesamt ----------
 
+// ---------- Anzeige: Reiter "Gewohnheiten" (Liste zum Verwalten) ----------
+
+function renderManage() {
+  manageEmpty.hidden = habits.length > 0;
+  manageList.innerHTML = "";
+  habits.forEach((habit) => {
+    const li = document.createElement("li");
+    li.className = "manage-item";
+
+    const text = document.createElement("div");
+    text.className = "name-block";
+    const title = document.createElement("span");
+    title.className = "habit-name";
+    title.textContent = habit.name;
+    text.appendChild(title);
+    if (habit.description) {
+      const desc = document.createElement("span");
+      desc.className = "habit-description";
+      desc.textContent = habit.description;
+      text.appendChild(desc);
+    }
+    const meta = document.createElement("span");
+    meta.className = "habit-meta";
+    meta.textContent = habit.period === "weekly" ? "Wöchentlich bewerten" : "Täglich bewerten";
+    text.appendChild(meta);
+
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "btn btn-delete";
+    delBtn.textContent = "🗑 Löschen";
+    delBtn.dataset.action = "delete";
+    delBtn.dataset.habit = habit.id;
+    delBtn.setAttribute("aria-label", `Gewohnheit „${habit.name}“ löschen`);
+
+    li.append(text, delBtn);
+    manageList.appendChild(li);
+  });
+}
+
+// ---------- Reiter ----------
+
+function renderTabs() {
+  tabButtons.forEach((btn) => {
+    const active = btn.dataset.tab === tab;
+    btn.setAttribute("aria-selected", String(active));
+    btn.tabIndex = active ? 0 : -1; // nur der aktive Reiter ist per Tab-Taste erreichbar
+    document.getElementById(btn.getAttribute("aria-controls")).hidden = !active;
+  });
+}
+
+function setTab(next, focusTab = false) {
+  if (!TABS.includes(next)) return;
+  tab = next;
+  saveTab();
+  renderTabs();
+  window.scrollTo(0, 0);
+  if (focusTab) document.querySelector(`[role="tab"][data-tab="${tab}"]`).focus();
+}
+
+// ---------- Gesamt ----------
+
 function render() {
+  renderTabs();
   emptyState.hidden = habits.length > 0;
   renderPeriodBar();
   renderSummary();
+  renderManage();
   habitView.innerHTML = "";
   if (!habits.length) return;
   habitView.appendChild(view === "year" ? renderYear() : renderTable());
@@ -605,7 +701,34 @@ habitView.addEventListener("click", (event) => {
   const id = btn.dataset.habit;
   if (btn.dataset.action === "cycle") cycleRating(id, btn.dataset.key);
   if (btn.dataset.action === "note") openNoteDialog(id);
-  if (btn.dataset.action === "delete") deleteHabit(id);
+});
+
+manageList.addEventListener("click", (event) => {
+  const btn = event.target.closest('button[data-action="delete"]');
+  if (btn) deleteHabit(btn.dataset.habit);
+});
+
+// Reiter wechseln: Klick, oder Pfeiltasten / Pos1 / Ende in der Leiste.
+tabButtons.forEach((btn) => {
+  btn.addEventListener("click", () => setTab(btn.dataset.tab));
+  btn.addEventListener("keydown", (event) => {
+    const i = TABS.indexOf(btn.dataset.tab);
+    const target = {
+      ArrowRight: TABS[(i + 1) % TABS.length],
+      ArrowLeft: TABS[(i - 1 + TABS.length) % TABS.length],
+      Home: TABS[0],
+      End: TABS[TABS.length - 1],
+    }[event.key];
+    if (!target) return;
+    event.preventDefault();
+    setTab(target, true);
+  });
+});
+
+// "Gewohnheit anlegen" im leeren Verlauf springt zum Formular.
+document.querySelector('[data-goto="habits"]').addEventListener("click", () => {
+  setTab("habits");
+  nameInput.focus();
 });
 
 viewButtons.forEach((btn) => {
@@ -658,6 +781,7 @@ form.addEventListener("submit", (event) => {
   addHabit(name, description, periodSelect.value);
   form.reset();
   nameInput.focus();
+  showToast(`„${name}“ angelegt – im Reiter „Verlauf“ bewerten`);
 });
 
 nameInput.addEventListener("input", () => {
